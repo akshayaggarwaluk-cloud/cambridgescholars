@@ -29,6 +29,22 @@ const BIOGRAPHY_MAX = 500;
 const AUTHOR_TITLES = ["Dr", "Prof", "Mr", "Ms", "Mrs"];
 // Step holding the co-author question and co-author details (after Type of Book).
 const COAUTHOR_STEP = 3;
+// Largest file accepted for sample chapters, supporting files and the manuscript.
+const MAX_UPLOAD_BYTES = 2 * 1024 ** 3;
+const MAX_UPLOAD_LABEL = "2 GB";
+
+/** Splits a selection into files within the size limit and a message naming the rest. */
+const checkFileSizes = (files: File[]): { accepted: File[]; error: string } => {
+  const tooLarge = files.filter((f) => f.size > MAX_UPLOAD_BYTES);
+  if (tooLarge.length === 0) return { accepted: files, error: "" };
+  const names = tooLarge.map((f) => `"${f.name}"`).join(", ");
+  return {
+    accepted: files.filter((f) => f.size <= MAX_UPLOAD_BYTES),
+    error: `${names} ${tooLarge.length === 1 ? "is" : "are"} larger than ${MAX_UPLOAD_LABEL} and ${
+      tooLarge.length === 1 ? "was" : "were"
+    } not added.`,
+  };
+};
 
 const SubmitProposal = () => {
   const { toast } = useToast();
@@ -321,6 +337,13 @@ const SubmitProposal = () => {
     }
     if (sampleFiles.length === 0) {
       toast({ title: "Sample chapter required", description: "Please upload at least one sample chapter.", variant: "destructive" });
+      return;
+    }
+    const oversized = [...sampleFiles, ...supportingFiles, ...(completeManuscriptFile ? [completeManuscriptFile] : [])].some(
+      (f) => f.size > MAX_UPLOAD_BYTES,
+    );
+    if (oversized) {
+      toast({ title: "File too large", description: `Each file must be ${MAX_UPLOAD_LABEL} or smaller.`, variant: "destructive" });
       return;
     }
 
@@ -916,14 +939,20 @@ const SubmitProposal = () => {
                           type="file"
                           multiple
                           className="hidden"
-                          onChange={(e) => setSampleFiles(Array.from(e.target.files || []))}
+                          onChange={(e) => {
+                            const { accepted, error } = checkFileSizes(Array.from(e.target.files || []));
+                            setSampleFiles(accepted);
+                            setErrors((prev) => ({ ...prev, sampleFiles: error }));
+                            e.target.value = "";
+                          }}
                         />
                       </label>
                       <span className="text-sm text-muted-foreground">
                         {sampleFiles.length > 0 ? sampleFiles.map((f) => f.name).join(", ") : "No files chosen"}
                       </span>
                     </div>
-                    <p className="text-xs text-muted-foreground">Max. file size: 2 GB.</p>
+                    <p className="text-xs text-muted-foreground">Max. file size: {MAX_UPLOAD_LABEL} per file.</p>
+                    {errors.sampleFiles && <p role="alert" className="text-sm text-destructive">{errors.sampleFiles}</p>}
                   </div>
 
                   <div className="space-y-1">
@@ -938,14 +967,20 @@ const SubmitProposal = () => {
                           type="file"
                           multiple
                           className="hidden"
-                          onChange={(e) => setSupportingFiles(Array.from(e.target.files || []))}
+                          onChange={(e) => {
+                            const { accepted, error } = checkFileSizes(Array.from(e.target.files || []));
+                            setSupportingFiles(accepted);
+                            setErrors((prev) => ({ ...prev, supportingFiles: error }));
+                            e.target.value = "";
+                          }}
                         />
                       </label>
                       <span className="text-sm text-muted-foreground">
                         {supportingFiles.length > 0 ? supportingFiles.map((f) => f.name).join(", ") : "No files chosen"}
                       </span>
                     </div>
-                    <p className="text-xs text-muted-foreground">Max. file size: 2 GB.</p>
+                    <p className="text-xs text-muted-foreground">Max. file size: {MAX_UPLOAD_LABEL} per file.</p>
+                    {errors.supportingFiles && <p role="alert" className="text-sm text-destructive">{errors.supportingFiles}</p>}
                   </div>
 
                   <div className="space-y-2 pt-2">
@@ -976,13 +1011,20 @@ const SubmitProposal = () => {
                           accept=".pdf,.doc,.docx"
                           className="hidden"
                           disabled={!completeManuscriptConfirmed}
-                          onChange={(e) => setCompleteManuscriptFile(e.target.files?.[0] || null)}
+                          onChange={(e) => {
+                            const { accepted, error } = checkFileSizes(Array.from(e.target.files || []).slice(0, 1));
+                            setCompleteManuscriptFile(accepted[0] || null);
+                            setErrors((prev) => ({ ...prev, completeManuscript: error }));
+                            e.target.value = "";
+                          }}
                         />
                       </label>
                       <span className="text-sm text-muted-foreground">
                         {completeManuscriptFile ? completeManuscriptFile.name : "No file chosen"}
                       </span>
                     </div>
+                    <p className="text-xs text-muted-foreground">PDF, DOC or DOCX. Max. file size: {MAX_UPLOAD_LABEL}.</p>
+                    {errors.completeManuscript && <p role="alert" className="text-sm text-destructive">{errors.completeManuscript}</p>}
                   </div>
 
                   <h2 className="text-2xl font-serif text-foreground pb-2 pt-4">Additional Comments and Permissions</h2>
