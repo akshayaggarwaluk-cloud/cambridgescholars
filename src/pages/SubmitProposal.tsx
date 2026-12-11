@@ -26,6 +26,8 @@ const TOTAL_STEPS = 7;
 const DUPLICATE_EMAIL_ERROR = "This email address has already been used by another author in this submission";
 const ACADEMIC_QUALIFICATION_MAX = 200;
 const BIOGRAPHY_MAX = 500;
+// Combined length of the proposed title and subtitle, spaces included.
+const TITLE_SUBTITLE_MAX = 100;
 const AUTHOR_TITLES = ["Dr", "Prof", "Mr", "Ms", "Mrs"];
 // Step holding the co-author question and co-author details (after Type of Book).
 const COAUTHOR_STEP = 3;
@@ -124,6 +126,10 @@ const SubmitProposal = () => {
         : ["Co-authors", "Editors", "Contributors", "Translators"];
   const coAuthorGroupLabel = coAuthorRoleOptions.join(" / ");
 
+  const titleLength = (formData.proposedTitle || "").length;
+  const subtitleLength = (formData.proposedSubtitle || "").length;
+  const titleSubtitleLength = titleLength + subtitleLength;
+
   const stepFieldSpecs: Record<number, Array<{ key: string; type: string }>> = {
     1: [
       { key: "fullName", type: "text" },
@@ -179,6 +185,9 @@ const SubmitProposal = () => {
     }
     if (currentStep === 2 && !country) {
       newErrors.country = "Please select a country.";
+    }
+    if (currentStep === 3 && titleSubtitleLength > TITLE_SUBTITLE_MAX) {
+      newErrors.proposedSubtitle = `Title and subtitle together must be ${TITLE_SUBTITLE_MAX} characters or fewer (currently ${titleSubtitleLength}).`;
     }
     if (currentStep === 3 && !bookType) {
       newErrors.bookType = "Please select the type of book.";
@@ -762,8 +771,32 @@ const SubmitProposal = () => {
               {currentStep === 3 && (
                 <>
                   <h2 className="text-2xl font-serif text-foreground pb-2">Book Details</h2>
-                  <FieldInput label="Proposed Title" required value={formData.proposedTitle} onChange={(v) => updateField("proposedTitle", v)} error={errors.proposedTitle} />
-                  <FieldInput label="Proposed Subtitle" value={formData.proposedSubtitle} onChange={(v) => updateField("proposedSubtitle", v)} error={errors.proposedSubtitle} />
+                  <FieldInput
+                    label="Proposed Title"
+                    required
+                    value={formData.proposedTitle}
+                    maxLength={Math.max(titleLength, TITLE_SUBTITLE_MAX - subtitleLength)}
+                    onChange={(v) => {
+                      updateField("proposedTitle", v);
+                      clearError("proposedSubtitle");
+                    }}
+                    error={errors.proposedTitle}
+                  />
+                  <div className="space-y-1">
+                    <FieldInput
+                      label="Proposed Subtitle"
+                      value={formData.proposedSubtitle}
+                      maxLength={Math.max(subtitleLength, TITLE_SUBTITLE_MAX - titleLength)}
+                      onChange={(v) => updateField("proposedSubtitle", v)}
+                      error={errors.proposedSubtitle}
+                    />
+                    <p
+                      className={`text-xs text-right ${titleSubtitleLength > TITLE_SUBTITLE_MAX ? "text-destructive" : "text-muted-foreground"}`}
+                      aria-live="polite"
+                    >
+                      Title + subtitle: {titleSubtitleLength}/{TITLE_SUBTITLE_MAX} characters (including spaces)
+                    </p>
+                  </div>
                   <FieldInput label="Primary Subject (e.g. History, Law, Computer Science)" required value={formData.primarySubject} onChange={(v) => updateField("primarySubject", v)} error={errors.primarySubject} />
                   <div className="space-y-1">
                     <Label className="text-[16px] font-bold text-[#696969]" style={{ fontFamily: '"Nunito Sans", system-ui, sans-serif' }}>
